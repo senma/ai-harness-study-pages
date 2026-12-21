@@ -991,6 +991,29 @@
       .kg-wrap { grid-template-columns: 1fr; }
       .kg-inspector { position: static; }
     }
+
+    /* Wide-screen & Ultrawide Optimizations */
+    @media (min-width: 1440px) {
+      .main { padding: 28px 40px 64px; }
+      .view { max-width: min(1760px, 100%); }
+      .reader-grid { grid-template-columns: 320px 1fr; gap: 22px; }
+      .ref-layout { grid-template-columns: 420px 1fr; gap: 20px; }
+      .star-grid { grid-template-columns: 320px 1fr; gap: 22px; }
+      .wb-grid { gap: 22px; }
+    }
+    @media (min-width: 1680px) {
+      .kg-wrap { grid-template-columns: minmax(0, 1fr) 430px; gap: 20px; align-items: start; }
+      .kg-svg { min-width: 0 !important; }
+      .kg-inspector { position: sticky; top: 16px; max-height: calc(100vh - 110px); overflow-y: auto; }
+    }
+    @media (min-width: 1920px) {
+      .app-shell { grid-template-columns: 268px 1fr; }
+      .main { padding: 32px 48px 72px; }
+      .view { max-width: min(2160px, 100%); }
+      .course-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+      .ref-layout { grid-template-columns: 460px 1fr; gap: 24px; }
+      .kg-wrap { grid-template-columns: minmax(0, 1fr) 480px; gap: 24px; }
+    }
   </style>
 </head>
 <body>
