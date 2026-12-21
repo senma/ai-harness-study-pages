@@ -1285,12 +1285,27 @@
     </div>
   </aside>
 
+  <script src="./docs-bundle.js"></script>
   <script src="./courses-data.js"></script>
   <script src="./i18n-zh.js"></script>
   <script>
     const RAW_DATA = window.HARNESS_DATA;
     const ZH = window.HARNESS_ZH || {};
+    const EMBEDDED_DOCS = window.EMBEDDED_DOCS || {};
     const STORAGE_KEY = "ai_harness_workbench_v1";
+
+    async function fetchLocalDoc(docPath) {
+      if (guideCache[docPath]) return guideCache[docPath];
+      if (EMBEDDED_DOCS[docPath]) {
+        guideCache[docPath] = EMBEDDED_DOCS[docPath];
+        return guideCache[docPath];
+      }
+      const res = await fetch("/api/doc?path=" + encodeURIComponent(docPath));
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+      guideCache[docPath] = data.content;
+      return guideCache[docPath];
+    }
 
     const EN_UI = {
       brandTitle: "AI Harness Mastery Workbench",
@@ -2014,13 +2029,8 @@
       guideOpenFor = courseId + ":" + docPath;
       host.innerHTML = `<div class="guide-panel">${escapeHtml(t("guideLoading"))}</div>`;
       try {
-        if (!guideCache[docPath]) {
-          const res = await fetch("/api/doc?path=" + encodeURIComponent(docPath));
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
-          guideCache[docPath] = data.content;
-        }
-        host.innerHTML = `<div class="guide-panel">${renderSimpleMarkdown(guideCache[docPath], docPath)}</div>`;
+        const content = await fetchLocalDoc(docPath);
+        host.innerHTML = `<div class="guide-panel">${renderSimpleMarkdown(content, docPath)}</div>`;
         host.scrollIntoView({ behavior: "smooth", block: "nearest" });
       } catch (err) {
         host.innerHTML = `<div class="guide-panel" style="color:var(--rose);">${escapeHtml(t("guideLoadFail") + err.message)}</div>`;
@@ -2123,13 +2133,8 @@
       if (!host) return;
       host.innerHTML = `<div class="guide-panel">${escapeHtml(t("guideLoading"))}</div>`;
       try {
-        if (!guideCache[sourcePath]) {
-          const res = await fetch("/api/doc?path=" + encodeURIComponent(sourcePath));
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
-          guideCache[sourcePath] = data.content;
-        }
-        host.innerHTML = `<div class="guide-panel">${renderSimpleMarkdown(guideCache[sourcePath], sourcePath)}</div>`;
+        const content = await fetchLocalDoc(sourcePath);
+        host.innerHTML = `<div class="guide-panel">${renderSimpleMarkdown(content, sourcePath)}</div>`;
       } catch (err) {
         host.innerHTML = `<div class="guide-panel" style="color:var(--rose);">${escapeHtml(t("guideLoadFail") + err.message)}</div>`;
       }
@@ -3521,13 +3526,8 @@
       if (ref.kind === "md") {
         host.innerHTML = `${headerHtml}<div style="color:var(--text-dim);font-size:13px;">${escapeHtml(t("guideLoading"))}</div>`;
         try {
-          if (!guideCache[ref.path]) {
-            const res = await fetch("/api/doc?path=" + encodeURIComponent(ref.path));
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
-            guideCache[ref.path] = data.content;
-          }
-          host.innerHTML = `${headerHtml}<div class="guide-panel" style="border:none;padding:0;max-height:none;background:transparent;">${renderSimpleMarkdown(guideCache[ref.path], ref.path)}</div>`;
+          const content = await fetchLocalDoc(ref.path);
+          host.innerHTML = `${headerHtml}<div class="guide-panel" style="border:none;padding:0;max-height:none;background:transparent;">${renderSimpleMarkdown(content, ref.path)}</div>`;
         } catch (err) {
           host.innerHTML = `${headerHtml}<div style="color:var(--rose);">${escapeHtml(t("guideLoadFail") + err.message)}</div>`;
         }
@@ -4586,15 +4586,38 @@
                 const ex = KG_EXTRA[sel.id] || {};
                 const q = isZh ? ex.quickZh : ex.quickEn;
                 const ls = ex.links || [];
+                const urlAliasRef = {
+                  "https://docs.vllm.ai/": "ref-lm-vllm",
+                  "https://docs.sglang.io/": "ref-lm-sglang",
+                  "https://docs.ragas.io": "ref-lm-ragas",
+                  "https://www.promptfoo.dev/docs": "ref-lm-promptfoo",
+                  "https://opentelemetry.io/docs/specs/semconv/gen-ai/": "ref-lm-otel",
+                  "https://arxiv.org/abs/2610.22192v1": "ref-digest-terminal-rsi",
+                  "https://arxiv.org/abs/2610.14224": "ref-digest-harness2",
+                  "https://arxiv.org/abs/2611.24651": "ref-piccolo-wechat"
+                };
+                const resolveLocalRefId = lk => {
+                  if (lk.refId) return lk.refId;
+                  if (lk.url && lk.url.startsWith("/api/raw")) return "ref-leto-pdf";
+                  if (urlAliasRef[lk.url]) return urlAliasRef[lk.url];
+                  const hit = REFERENCE_LIBRARY.find(r => r.externalUrl && r.externalUrl === lk.url);
+                  return hit ? hit.id : null;
+                };
                 return `
                   ${q ? `<div style="padding:8px 10px;border-radius:8px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28);">
                     <div style="font-size:10.5px;font-weight:700;color:#34d399;letter-spacing:0.3px;">${isZh ? "⚡ 快速掌握（直觉 + 避坑）" : "⚡ QUICK MASTERY (INTUITION + PITFALL)"}</div>
                     <div style="color:var(--text-muted);margin-top:2px;font-size:12px;">${escapeHtml(q)}</div>
                   </div>` : ""}
                   ${ls.length ? `<div>
-                    <div style="font-size:10.5px;font-weight:700;color:var(--text-dim);letter-spacing:0.3px;margin-bottom:4px;">${isZh ? "📚 必读一手资料（点击直达）" : "📚 TOP PRIMARY SOURCES"}</div>
+                    <div style="font-size:10.5px;font-weight:700;color:var(--text-dim);letter-spacing:0.3px;margin-bottom:4px;">${isZh ? "📚 本地整理资料 &amp; 一手参考（优先站内直读）" : "📚 LOCAL NOTES &amp; PRIMARY SOURCES (IN-APP FIRST)"}</div>
                     <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                      ${ls.map(lk => `<a class="btn" style="text-decoration:none;font-size:11px;padding:4px 8px;" href="${escapeHtml(lk.url)}" target="_blank" rel="noopener noreferrer">🔗 ${escapeHtml(lk.label)}</a>`).join("")}
+                      ${ls.map(lk => {
+                        const rid = resolveLocalRefId(lk);
+                        if (rid) {
+                          return `<button class="btn" style="font-size:11px;padding:4px 8px;border-color:rgba(110,168,254,0.35);" onclick="jumpToRef('${rid}')" title="${isZh ? "在站内资料库打开我们整理的本地文档" : "Open local note inside Reference Vault"}">📖 ${escapeHtml(lk.label)}</button>`;
+                        }
+                        return `<a class="btn" style="text-decoration:none;font-size:11px;padding:4px 8px;opacity:0.85;" href="${escapeHtml(lk.url)}" target="_blank" rel="noopener noreferrer">↗ ${escapeHtml(lk.label)}</a>`;
+                      }).join("")}
                     </div>
                   </div>` : ""}
                 `;
